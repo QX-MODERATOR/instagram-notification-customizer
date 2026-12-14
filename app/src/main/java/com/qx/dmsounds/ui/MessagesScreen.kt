@@ -41,7 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.qx.dmsounds.storage.MessageKind
 import com.qx.dmsounds.storage.StoredMessage
+import androidx.compose.ui.graphics.asImageBitmap
 import com.qx.dmsounds.ui.components.AppBackground
 import com.qx.dmsounds.ui.components.Avatar
 import com.qx.dmsounds.ui.components.Muted
@@ -154,8 +156,16 @@ private fun Bubble(m: StoredMessage, showSender: Boolean, tight: Boolean) {
             if (showSender && m.sender != null) {
                 Text(m.sender, style = MaterialTheme.typography.labelMedium, color = Brand.Pink)
             }
-            SelectionContainer {
-                Text(m.text, style = MaterialTheme.typography.bodyLarge, color = if (mine) Color.White else Brand.Text)
+            if (m.media != null) {
+                MediaPicture(m.media)
+                Spacer(Modifier.size(6.dp))
+            }
+            if (m.kind == MessageKind.TEXT || m.media == null) {
+                SelectionContainer {
+                    Text(m.text, style = MaterialTheme.typography.bodyLarge, color = if (mine) Color.White else Brand.Text)
+                }
+            } else {
+                Text(m.text, style = MaterialTheme.typography.labelMedium, color = if (mine) Color.White.copy(alpha = .85f) else Brand.TextMuted)
             }
             Text(
                 DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(m.timestamp)),
@@ -164,6 +174,27 @@ private fun Bubble(m: StoredMessage, showSender: Boolean, tight: Boolean) {
                 modifier = Modifier.align(Alignment.End),
             )
         }
+    }
+}
+
+/** Decrypts and shows a captured picture; decoding happens off the main thread. */
+@Composable
+private fun MediaPicture(name: String) {
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, name) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.qx.dmsounds.AppGraph.media.load(name) }
+    }
+    val b = bitmap
+    if (b == null) {
+        Box(Modifier.size(200.dp, 140.dp).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = .25f)))
+    } else {
+        androidx.compose.foundation.Image(
+            bitmap = b.asImageBitmap(),
+            contentDescription = "Saved picture",
+            modifier = Modifier
+                .widthIn(max = 262.dp)
+                .clip(RoundedCornerShape(14.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+        )
     }
 }
 

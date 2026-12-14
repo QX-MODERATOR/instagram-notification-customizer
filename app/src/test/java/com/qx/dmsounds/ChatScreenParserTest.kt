@@ -36,3 +36,29 @@ class ChatScreenParserTest {
         assertNull(ChatScreenParser.parse(null, texts, list, 1080, 84))
     }
 }
+
+class ChatScreenMediaTest {
+    private val list = intArrayOf(0, 233, 1080, 2182)
+    private fun media(desc: String, l: Int, top: Int, r: Int, b: Int) =
+        com.qx.dmsounds.conversations.ScreenText("", null, l, top, r, b, description = desc)
+
+    @Test fun recognisesMediaKindsAndSkipsViewOnce() {
+        val nodes = listOf(
+            media("Photo", 158, 300, 600, 900),
+            media("Voice message, 0:12", 600, 950, 1057, 1080),
+            media("Video", 600, 1100, 1057, 1600),
+            media("View once photo", 158, 1650, 500, 1800),
+            com.qx.dmsounds.conversations.ScreenText("caption", null, 200, 800, 500, 890), // drawn on the photo
+        )
+        val chat = com.qx.dmsounds.conversations.ChatScreenParser.parse("Alex", nodes, list, 1080, 84)!!
+        assertEquals(
+            listOf(
+                false to com.qx.dmsounds.storage.MessageKind.PHOTO,
+                true to com.qx.dmsounds.storage.MessageKind.VOICE,
+                true to com.qx.dmsounds.storage.MessageKind.VIDEO,
+            ),
+            chat.messages.map { it.fromMe to it.kind },
+        )
+        assertEquals("🎤 Voice message · 0:12", chat.messages[1].text)
+    }
+}

@@ -32,7 +32,11 @@ private class PersistedState<T>(private val file: EncryptedJsonFile<T>, scope: C
 }
 
 /** Single source of truth for rules, detected conversations, saved messages, inspector log and settings. */
-class ConversationRepository(db: SoundDatabase, scope: CoroutineScope) {
+class ConversationRepository(
+    db: SoundDatabase,
+    scope: CoroutineScope,
+    private val media: com.qx.dmsounds.storage.MediaVault? = null,
+) {
     private val app = PersistedState(db.appData, scope)
     private val archive = PersistedState(db.messages, scope)
 
@@ -140,7 +144,9 @@ class ConversationRepository(db: SoundDatabase, scope: CoroutineScope) {
                 var found = -1
                 for (i in window.indices.reversed()) {
                     val m = window[i]
-                    if (i !in used && m.fromMe == v.fromMe && m.text == v.text) { found = i; break }
+                    if (i !in used && m.fromMe == v.fromMe && m.text == v.text && m.kind == v.kind &&
+                        (m.media == null || v.media == null || m.media == v.media)
+                    ) { found = i; break }
                 }
                 if (found >= 0) used += found
                 found
@@ -155,15 +161,34 @@ class ConversationRepository(db: SoundDatabase, scope: CoroutineScope) {
                     prevIdx != null -> maxOf(now, window[known[prevIdx]].timestamp + 1) + (i - prevIdx)
                     else -> now - (visible.size - i)
                 }
-                added += StoredMessage(timestamp = ts, sender = if (v.fromMe) "You" else otherName, text = v.text, fromMe = v.fromMe)
+                added += StoredMessage(
+                    timestamp = ts, sender = if (v.fromMe) "You" else otherName, text = v.text, fromMe = v.fromMe,
+                    kind = v.kind, media = v.media,
+                )
             }
-            if (added.isEmpty()) return@update a
-            val merged = (current + added).sortedBy { it.timestamp }.takeLast(MAX_MESSAGES_PER_CONVERSATION)
+            // A media message saved before its picture could be captured gets the picture now.
+            val offset = current.size - window.size
+            val upgraded = current.toMutableList()
+            var changed = false
+            visible.forEachIndexed { i, v ->
+                val k = known[i]
+                if (k >= 0 && v.media != null && window[k].media == null) {
+                    upgraded[offset + k] = window[k].copy(media = v.media)
+                    changed = true
+                }
+            }
+            if (added.isEmpty() && !changed) return@update a
+            val merged = (upgraded + added).sortedBy { it.timestamp }.takeLast(MAX_MESSAGES_PER_CONVERSATION)
             a.copy(byConversation = a.byConversation + (conversationId to merged))
         }
     }
 
-    fun deleteMessages(conversationId: String) = archive.update { a ->
+    fun deleteMessages(conversationId: String) {
+        media?.deleteConversation(conversationId)
+        deleteArchive(conversationId)
+    }
+
+    private fun deleteArchive(conversationId: String) = archive.update { a ->
         if (conversationId !in a.byConversation) a else a.copy(byConversation = a.byConversation - conversationId)
     }
 

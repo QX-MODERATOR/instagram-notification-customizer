@@ -45,14 +45,32 @@ data class AppData(
     val settings: Settings = Settings(),
 )
 
-/** A DM saved from a notification. [fromMe] is true for replies you sent from the notification. */
+/**
+ * A saved DM. [fromMe] is true for your own messages. For media, [kind] says what it is, [text] is a
+ * label such as "📷 Photo", and [media] names an encrypted image in [MediaVault] (if one was captured).
+ */
 @Serializable
 data class StoredMessage(
     val timestamp: Long,
     val sender: String?,
     val text: String,
     val fromMe: Boolean = false,
+    val kind: MessageKind = MessageKind.TEXT,
+    val media: String? = null,
 )
+
+@Serializable
+enum class MessageKind(val emoji: String, val label: String) {
+    TEXT("", "Message"),
+    PHOTO("📷", "Photo"),
+    VIDEO("🎬", "Video"),
+    VOICE("🎤", "Voice message"),
+    REEL("🎞️", "Shared reel"),
+    POST("🖼️", "Shared post"),
+    STICKER("✨", "Sticker"),
+    LINK("🔗", "Link"),
+    MEDIA("📎", "Attachment"),
+}
 
 /** Saved messages, keyed by [Conversation.id]. */
 @Serializable

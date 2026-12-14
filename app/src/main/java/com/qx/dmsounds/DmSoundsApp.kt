@@ -24,12 +24,15 @@ object AppGraph {
         private set
     lateinit var notifications: CustomNotificationManager
         private set
+    lateinit var media: com.qx.dmsounds.storage.MediaVault
+        private set
 
     @Synchronized
     fun init(context: Context) {
         if (::repository.isInitialized) return
         val app = context.applicationContext
-        repository = ConversationRepository(SoundDatabase(app), CoroutineScope(SupervisorJob()))
+        media = com.qx.dmsounds.storage.MediaVault(app)
+        repository = ConversationRepository(SoundDatabase(app), CoroutineScope(SupervisorJob()), media)
         soundPlayer = SoundPlayer(app)
         notifications = CustomNotificationManager(app).also { it.ensureChannel() }
     }

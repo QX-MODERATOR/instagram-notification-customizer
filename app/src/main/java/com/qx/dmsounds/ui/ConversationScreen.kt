@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -134,13 +135,18 @@ fun ConversationScreen(
                     ) { saveMessages = it }
                     if (saveMessages) {
                         Divider()
-                        ActionRow(
-                            Icons.Rounded.Visibility,
-                            "Save my messages too",
-                            if (chatReaderEnabled) "On · your replies are saved while this chat is open in Instagram"
-                            else "Off · only the other side is saved (from notifications). Tap to turn on",
-                            if (chatReaderEnabled) Brand.Green else Brand.Amber,
-                        ) { openChatReaderSettings(context) }
+                        if (chatReaderEnabled) {
+                            val last by com.qx.dmsounds.notifications.InstagramChatReader.lastScan
+                                .collectAsStateWithLifecycle()
+                            ReaderStatusRow(last)
+                        } else {
+                            ActionRow(
+                                Icons.Rounded.Visibility,
+                                "Save my messages too",
+                                "Off · only the other side is saved (from notifications). Tap to turn on",
+                                Brand.Amber,
+                            ) { openChatReaderSettings(context) }
+                        }
                     }
                     if (!isNew || savedCount > 0) {
                         Divider()
@@ -222,6 +228,26 @@ private fun KeyRow(key: String, removable: Boolean, onRemove: () -> Unit) {
             Icon(
                 Icons.Rounded.Close, "Remove", tint = Brand.TextFaint,
                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onRemove).padding(6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReaderStatusRow(last: com.qx.dmsounds.notifications.InstagramChatReader.ReaderStatus?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        com.qx.dmsounds.ui.components.IconTile(Icons.Rounded.Visibility, Brand.Green)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Save my messages too · On", style = MaterialTheme.typography.titleSmall)
+            Text(
+                when {
+                    last == null -> "Open this chat in Instagram and your messages will be saved"
+                    !last.matched -> "Last chat opened: ${last.chatTitle} (not this one) · ${relativeTime(last.time)}"
+                    else -> "Last read: ${last.chatTitle} · ${last.messagesRead} messages" +
+                        (if (last.mediaRead > 0) " (${last.mediaRead} media)" else "") + " · ${relativeTime(last.time)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = Brand.TextMuted,
             )
         }
     }
