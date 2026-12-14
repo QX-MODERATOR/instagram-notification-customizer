@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Custom DM Sounds</string>
+    <string name="accessibility_label">Custom DM Sounds – save my messages</string>
+    <string name="accessibility_description">Reads only the Instagram app, and only chats you set to “Save messages”, so your own sent messages are saved too. Saved text is encrypted on this phone. The app has no internet access.</string>
 </resources>

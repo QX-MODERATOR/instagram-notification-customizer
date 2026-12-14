@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qx.dmsounds.AppGraph
 import com.qx.dmsounds.conversations.Conversation
 import com.qx.dmsounds.conversations.DetectedConversation
+import com.qx.dmsounds.notifications.InstagramChatReader
 import com.qx.dmsounds.notifications.InstagramListener
 import com.qx.dmsounds.ui.theme.DmSoundsTheme
 
@@ -75,6 +76,7 @@ private fun AppRoot(resumeTick: Int) {
     val archive by repo.messages.collectAsStateWithLifecycle()
     val connected by InstagramListener.connected.collectAsStateWithLifecycle()
     val accessGranted = remember(resumeTick) { hasNotificationAccess(context) }
+    val chatReaderEnabled = remember(resumeTick) { InstagramChatReader.isEnabled(context) }
 
     // A small back stack. The first launch opens on the setup flow.
     val stack = remember {
@@ -150,6 +152,7 @@ private fun AppRoot(resumeTick: Int) {
             initial = s.draft,
             isNew = s.isNew,
             savedCount = savedCounts[s.draft.id] ?: 0,
+            chatReaderEnabled = chatReaderEnabled,
             onOpenMessages = { draft ->
                 repo.upsert(draft)
                 stack[stack.lastIndex] = Screen.Edit(draft, isNew = false)

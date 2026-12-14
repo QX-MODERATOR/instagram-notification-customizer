@@ -99,15 +99,66 @@ class ConversationRepository(db: SoundDatabase, scope: CoroutineScope) {
 
     // --- Saved messages ---
 
-    /** Adds messages not already saved (a notification repeats earlier messages of the thread). */
+    /**
+     * Adds messages from a notification that aren't saved yet. A notification repeats earlier messages
+     * of the thread, and the chat reader may already have saved the same message from the screen
+     * (with an approximate time), so the same side + text within 15 minutes counts as a duplicate.
+     */
     fun saveMessages(conversationId: String, incoming: List<StoredMessage>) {
         if (incoming.isEmpty()) return
         archive.update { a ->
             val current = a.byConversation[conversationId].orEmpty()
-            val seen = current.takeLast(200).mapTo(HashSet()) { Triple(it.timestamp, it.sender, it.text) }
-            val fresh = incoming.filter { Triple(it.timestamp, it.sender, it.text) !in seen }
+            val recent = current.takeLast(300)
+            val fresh = incoming.filter { m ->
+                recent.none { it.fromMe == m.fromMe && it.text == m.text && kotlin.math.abs(it.timestamp - m.timestamp) < DUPLICATE_WINDOW_MS }
+            }
             if (fresh.isEmpty()) return@update a
             val merged = (current + fresh).sortedBy { it.timestamp }.takeLast(MAX_MESSAGES_PER_CONVERSATION)
+            a.copy(byConversation = a.byConversation + (conversationId to merged))
+        }
+    }
+
+    /**
+     * Merges the messages visible in an open chat (top to bottom). Messages already saved are
+     * recognised by side + text and used as anchors, so ones newly scrolled into view get a time
+     * that keeps them in the right order. Screen messages have no exact time: new ones at the
+     * bottom get "now", older ones are slotted just before the next known message.
+     */
+    fun mergeScreenMessages(
+        conversationId: String,
+        visible: List<com.qx.dmsounds.conversations.ScreenMessage>,
+        otherName: String?,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        if (visible.isEmpty()) return
+        archive.update { a ->
+            val current = a.byConversation[conversationId].orEmpty()
+            val window = current.takeLast(500)
+            // Index of each visible message in the archive (matching from the end), or -1.
+            val used = HashSet<Int>()
+            val known = visible.map { v ->
+                var found = -1
+                for (i in window.indices.reversed()) {
+                    val m = window[i]
+                    if (i !in used && m.fromMe == v.fromMe && m.text == v.text) { found = i; break }
+                }
+                if (found >= 0) used += found
+                found
+            }
+            val added = ArrayList<StoredMessage>()
+            visible.forEachIndexed { i, v ->
+                if (known[i] >= 0) return@forEachIndexed
+                val nextIdx = (i + 1 until visible.size).firstOrNull { known[it] >= 0 }
+                val prevIdx = (i - 1 downTo 0).firstOrNull { known[it] >= 0 }
+                val ts = when {
+                    nextIdx != null -> window[known[nextIdx]].timestamp - (nextIdx - i)
+                    prevIdx != null -> maxOf(now, window[known[prevIdx]].timestamp + 1) + (i - prevIdx)
+                    else -> now - (visible.size - i)
+                }
+                added += StoredMessage(timestamp = ts, sender = if (v.fromMe) "You" else otherName, text = v.text, fromMe = v.fromMe)
+            }
+            if (added.isEmpty()) return@update a
+            val merged = (current + added).sortedBy { it.timestamp }.takeLast(MAX_MESSAGES_PER_CONVERSATION)
             a.copy(byConversation = a.byConversation + (conversationId to merged))
         }
     }
@@ -132,5 +183,6 @@ class ConversationRepository(db: SoundDatabase, scope: CoroutineScope) {
         const val MAX_DETECTED = 100
         const val MAX_INSPECTOR = 40
         const val MAX_MESSAGES_PER_CONVERSATION = 10_000
+        const val DUPLICATE_WINDOW_MS = 15 * 60_000L
     }
 }

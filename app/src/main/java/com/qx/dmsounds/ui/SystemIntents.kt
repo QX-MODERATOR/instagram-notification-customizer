@@ -48,3 +48,13 @@ fun openInstagramNotificationSettings(context: Context) {
 
 /** Instagram's notification channel for direct messages (seen on Instagram for Android, 2026). */
 const val INSTAGRAM_DM_CHANNEL = "ig_direct"
+
+/** Opens this app's "save my messages" accessibility page (falls back to the Accessibility list). */
+fun openChatReaderSettings(context: Context) {
+    val component = ComponentName(context, com.qx.dmsounds.notifications.InstagramChatReader::class.java)
+    val detail = if (Build.VERSION.SDK_INT >= 31) {
+        Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+    } else null
+    val started = detail != null && runCatching { context.startActivity(detail) }.isSuccess
+    if (!started) runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+}

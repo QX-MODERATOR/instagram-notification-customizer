@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +64,15 @@ fun ConversationScreen(
     initial: Conversation,
     isNew: Boolean,
     savedCount: Int,
+    /** Whether the optional chat reader (Accessibility) is switched on. */
+    chatReaderEnabled: Boolean,
     /** Opens saved messages; receives the current edits so they are kept (saved) first. */
     onOpenMessages: (Conversation) -> Unit,
     onSave: (Conversation) -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var name by remember { mutableStateOf(initial.displayName) }
     var keys by remember { mutableStateOf(initial.matchKeys.map(MatchKeys::normalize)) }
     var soundUri by remember { mutableStateOf(initial.soundUri) }
@@ -128,13 +132,27 @@ fun ConversationScreen(
                         "Store this chat's incoming messages, encrypted on this phone",
                         saveMessages, tint = Brand.Violet,
                     ) { saveMessages = it }
+                    if (saveMessages) {
+                        Divider()
+                        ActionRow(
+                            Icons.Rounded.Visibility,
+                            "Save my messages too",
+                            if (chatReaderEnabled) "On · your replies are saved while this chat is open in Instagram"
+                            else "Off · only the other side is saved (from notifications). Tap to turn on",
+                            if (chatReaderEnabled) Brand.Green else Brand.Amber,
+                        ) { openChatReaderSettings(context) }
+                    }
                     if (!isNew || savedCount > 0) {
                         Divider()
                         ActionRow(Icons.AutoMirrored.Rounded.Chat, "View saved messages", "$savedCount saved", Brand.Pink) {
                             if (canSave) onOpenMessages(current())
                         }
                     }
-                    Muted("Saved from notifications as they arrive · no older history.", color = Brand.TextFaint)
+                    Muted(
+                        if (chatReaderEnabled) "Incoming messages come from notifications; yours are read from the open chat. Older history is saved as you scroll through it."
+                        else "Saved from notifications as they arrive · no older history.",
+                        color = Brand.TextFaint,
+                    )
                 }
 
                 SectionLabel("Recognised by")
