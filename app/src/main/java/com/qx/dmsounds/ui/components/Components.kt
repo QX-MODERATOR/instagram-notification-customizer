@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -334,7 +337,7 @@ fun BrandSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun SettingRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, tint: Color = Brand.Violet, onChange: (Boolean) -> Unit) {
+fun SettingRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, tint: Color = Brand.VioletLight, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onChange(!checked) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,7 +352,7 @@ fun SettingRow(icon: ImageVector, title: String, subtitle: String?, checked: Boo
 }
 
 @Composable
-fun ActionRow(icon: ImageVector, title: String, subtitle: String?, tint: Color = Brand.Violet, onClick: () -> Unit) {
+fun ActionRow(icon: ImageVector, title: String, subtitle: String?, tint: Color = Brand.VioletLight, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -459,4 +462,16 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun Divider() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Brand.Outline))
+}
+
+/** Fades content out under the status bar, so scrolled text never collides with the clock. */
+@Composable
+fun BoxScope.StatusBarScrim() {
+    Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(Brush.verticalGradient(listOf(Brand.Bg, Brand.Bg.copy(alpha = .85f)))),
+    )
 }

@@ -125,7 +125,7 @@ private fun StepDot(active: Boolean, done: Boolean) {
     val width by animateDpAsState(if (active) 28.dp else 8.dp, label = "dot")
     Box(
         Modifier.height(8.dp).width(width).clip(CircleShape)
-            .background(if (active || done) Brand.Gradient else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.SurfaceHigher, Brand.SurfaceHigher))),
+            .background(if (active || done) Brand.Gradient else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.TextFaint.copy(alpha = .55f), Brand.TextFaint.copy(alpha = .55f)))),
     )
 }
 

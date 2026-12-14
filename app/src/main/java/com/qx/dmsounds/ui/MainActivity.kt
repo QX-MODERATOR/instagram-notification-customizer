@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,6 +87,8 @@ private fun AppRoot(resumeTick: Int) {
     fun home() { stack.removeRange(1, stack.size) }
     fun finishOnboarding() = repo.updateSettings { it.copy(onboardingDone = true) }
     val savedCounts = archive.byConversation.mapValues { it.value.size }
+    // Lives outside the screen switch, so Home keeps its scroll position when you come back to it.
+    val homeListState = rememberLazyListState()
 
     BackHandler(enabled = stack.size > 1) {
         if (stack.last() == Screen.Onboarding) finishOnboarding()
@@ -117,6 +120,7 @@ private fun AppRoot(resumeTick: Int) {
             onToggleRule = { repo.upsert(it.copy(enabled = !it.enabled)) },
             onOpenInspector = { push(Screen.Inspector) },
             onUpdateSettings = repo::updateSettings,
+            listState = homeListState,
         )
 
         Screen.Onboarding -> OnboardingScreen(

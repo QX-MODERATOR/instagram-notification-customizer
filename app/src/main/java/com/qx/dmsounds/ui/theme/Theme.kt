@@ -1,11 +1,13 @@
 package com.qx.dmsounds.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -25,6 +27,8 @@ object Brand {
     val TextFaint = Color(0xFF6E6883)
 
     val Violet = Color(0xFF8B5CF6)
+    /** Violet for text and icons on dark surfaces (better contrast than [Violet]). */
+    val VioletLight = Color(0xFFB39DFF)
     val Pink = Color(0xFFEC4899)
     val Amber = Color(0xFFF59E0B)
     val Green = Color(0xFF34D399)
@@ -86,5 +90,9 @@ private val shapes = Shapes(
 
 @Composable
 fun DmSoundsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = colors, typography = typography, shapes = shapes) {
+        // Screens draw on our own background rather than a Material Surface, so set the default
+        // text/icon colour explicitly; otherwise plain Text falls back to black.
+        CompositionLocalProvider(LocalContentColor provides Brand.Text, content = content)
+    }
 }

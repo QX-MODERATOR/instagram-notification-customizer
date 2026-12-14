@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +70,7 @@ import com.qx.dmsounds.ui.components.SettingRow
 import com.qx.dmsounds.ui.components.SoftButton
 import com.qx.dmsounds.ui.components.SoundChip
 import com.qx.dmsounds.ui.components.SoundWaves
+import com.qx.dmsounds.ui.components.StatusBarScrim
 import com.qx.dmsounds.ui.components.StatusPill
 import com.qx.dmsounds.ui.theme.Brand
 
@@ -86,6 +89,7 @@ fun HomeScreen(
     onToggleRule: (Conversation) -> Unit,
     onOpenInspector: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -98,6 +102,7 @@ fun HomeScreen(
     AppBackground {
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top + 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -136,9 +141,9 @@ fun HomeScreen(
             // Stats
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("${data.conversations.size}", "Custom sounds", Modifier.weight(1f))
-                    Stat("${savedCounts.values.sum()}", "Saved msgs", Modifier.weight(1f))
-                    Stat("${unassigned.size}", "New chats", Modifier.weight(1f), highlight = unassigned.isNotEmpty())
+                    Stat("${data.conversations.size}", "Sounds", Modifier.weight(1f))
+                    Stat("${savedCounts.values.sum()}", "Saved", Modifier.weight(1f))
+                    Stat("${unassigned.size}", "New", Modifier.weight(1f), highlight = unassigned.isNotEmpty())
                 }
             }
 
@@ -184,7 +189,7 @@ fun HomeScreen(
                     }
                     Divider()
                     SettingRow(
-                        Icons.Rounded.DoNotDisturbOn, "Respect silent & Do Not Disturb", "Stay quiet when your phone is",
+                        Icons.Rounded.DoNotDisturbOn, "Respect silent & Do Not Disturb", "No sound when your phone is on silent or DND",
                         data.settings.respectSilentMode, tint = Brand.Amber,
                     ) { on -> onUpdateSettings { it.copy(respectSilentMode = on) } }
                     Divider()
@@ -220,14 +225,16 @@ fun HomeScreen(
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, null, tint = Brand.TextFaint, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Muted(
+                    Text(
                         "Everything is encrypted (AES-256, key locked in this phone's Keystore). No internet access, no Instagram password.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = Brand.TextFaint,
                     )
                 }
             }
         }
 
+        StatusBarScrim()
         GradientButton(
             "Add conversation",
             onOpenPicker,

@@ -139,7 +139,7 @@ fun SoundPicker(
                 },
                 Modifier.weight(1f),
                 icon = Icons.Rounded.LibraryMusic,
-                tint = Brand.Violet,
+                tint = Brand.VioletLight,
             )
         }
         Muted("MP3, WAV, OGG, M4A… · notification volume · max 10 s", color = Brand.TextFaint)
