@@ -7,21 +7,20 @@ import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,13 +28,17 @@ import com.qx.dmsounds.AppGraph
 import com.qx.dmsounds.conversations.Conversation
 import com.qx.dmsounds.conversations.DetectedConversation
 import com.qx.dmsounds.notifications.InstagramListener
+import com.qx.dmsounds.ui.theme.DmSoundsTheme
 
 class MainActivity : ComponentActivity() {
     private var resumeTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             DmSoundsTheme { AppRoot(resumeTick) }
         }
@@ -89,9 +92,17 @@ private fun AppRoot(resumeTick: Int) {
         pop()
     }
 
-    // key(): each screen in the stack gets fresh state, even two screens of the same type.
-    key(stack.size, stack.last()) {
-    when (val s = stack.last()) {
+    // Slide forward/back between screens. Each stack entry gets its own fresh state.
+    AnimatedContent(
+        targetState = stack.size to stack.last(),
+        transitionSpec = {
+            val forward = targetState.first >= initialState.first
+            (slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + fadeIn()) togetherWith
+                (slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + fadeOut())
+        },
+        label = "nav",
+    ) { (_, current) ->
+    when (val s = current) {
         Screen.Home -> HomeScreen(
             data = data,
             accessGranted = accessGranted,
@@ -175,15 +186,3 @@ private fun AppRoot(resumeTick: Int) {
 
 private fun DetectedConversation.toDraft() =
     Conversation(displayName = label, matchKeys = identifiers, isGroup = isGroup, saveMessages = false)
-
-@Composable
-fun DmSoundsTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colors = when {
-        android.os.Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme(primary = Color(0xFFD0BCFF), secondary = Color(0xFFF2B8C6))
-        else -> lightColorScheme(primary = Color(0xFF5B2A86), secondary = Color(0xFFC13584))
-    }
-    MaterialTheme(colorScheme = colors, content = content)
-}

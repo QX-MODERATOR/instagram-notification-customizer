@@ -9,6 +9,9 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Plays one sound at a time on the notification stream (so it follows the notification volume),
@@ -21,6 +24,11 @@ class SoundPlayer(context: Context) {
     private var player: MediaPlayer? = null
     private var focusRequest: AudioFocusRequest? = null
     private val stopRunnable = Runnable { stopNow() }
+
+    private val _playing = MutableStateFlow<String?>(null)
+
+    /** URI of the sound playing right now, or null (drives the UI's equaliser). */
+    val playing: StateFlow<String?> = _playing.asStateFlow()
 
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -44,6 +52,7 @@ class SoundPlayer(context: Context) {
             mp.setOnPreparedListener {
                 requestFocus()
                 it.start()
+                _playing.value = uri.toString()
                 main.postDelayed(stopRunnable, MAX_PLAY_MS)
             }
             mp.setOnCompletionListener { if (player === it) stopNow() }
@@ -69,6 +78,7 @@ class SoundPlayer(context: Context) {
             it.release()
         }
         player = null
+        _playing.value = null
         focusRequest?.let { audioManager?.abandonAudioFocusRequest(it) }
         focusRequest = null
     }

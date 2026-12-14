@@ -4,32 +4,55 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.ManageSearch
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.qx.dmsounds.storage.InspectorEntry
-import java.text.DateFormat
+import com.qx.dmsounds.ui.components.AppBackground
+import com.qx.dmsounds.ui.components.GlassCard
+import com.qx.dmsounds.ui.components.Muted
+import com.qx.dmsounds.ui.components.SettingRow
+import com.qx.dmsounds.ui.components.SoftButton
+import com.qx.dmsounds.ui.components.TopBar
+import com.qx.dmsounds.ui.theme.Brand
 import java.util.Date
 
 /**
- * Milestone 1: shows what Instagram exposes to Android for each notification, so we can tell whether
- * conversations can be identified by a stable ID or only by name. Everything stays on the phone.
+ * Shows what Instagram exposes to Android for each notification, so we can tell whether conversations
+ * can be identified by a stable ID or only by name. Message text is never shown or stored.
  */
 @Composable
 fun InspectorScreen(
@@ -40,49 +63,82 @@ fun InspectorScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    Scaffold(
-        topBar = {
-            TopBar("Notification inspector", onBack = onBack) {
-                TextButton(onClick = onClear, enabled = entries.isNotEmpty()) { Text("Clear") }
+    AppBackground {
+        Column(Modifier.fillMaxSize()) {
+            TopBar("Inspector", onBack) {
+                if (entries.isNotEmpty()) {
+                    Icon(
+                        Icons.Rounded.DeleteSweep, "Clear", tint = Brand.TextMuted,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClear).padding(10.dp),
+                    )
+                }
             }
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                SectionCard("How to test") {
-                    Hint("1. Grant notification access on the home screen.\n2. Ask a friend to send you a DM (keep Instagram closed).\n3. Each Instagram notification appears below.\n\nLook at “→ identifiers”: a shortcut, locus, tag or person ID means the conversation can be identified reliably. Message text is never shown or saved — only its length.")
-                    SwitchRow("Record notifications", "Keeps the last 40, on this phone only", enabled, onSetEnabled)
-                    if (entries.isNotEmpty()) {
-                        TextButton(onClick = { copy(context, entries.joinToString("\n\n") { it.asText() }) }) {
-                            Text("Copy all to clipboard")
+            LazyColumn(
+                Modifier.fillMaxSize().navigationBarsPadding(),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    GlassCard(highlighted = true) {
+                        Text("What does Instagram expose?", style = MaterialTheme.typography.titleLarge)
+                        Muted(
+                            "Each Instagram notification is listed below. A green fingerprint means a stable conversation ID was found; " +
+                                "otherwise the chat is recognised by name. Message text is hidden: only its length is shown.",
+                        )
+                        SettingRow(Icons.Rounded.FiberManualRecord, "Record notifications", "Last 40, encrypted, on this phone only", enabled, tint = Brand.Red, onChange = onSetEnabled)
+                        if (entries.isNotEmpty()) {
+                            SoftButton("Copy all", { copy(context, entries.joinToString("\n\n") { it.asText() }) }, icon = Icons.Rounded.ContentCopy)
                         }
                     }
                 }
-            }
-            if (entries.isEmpty()) {
-                item { Hint("No Instagram notifications recorded yet.") }
-            }
-            items(entries, key = { it.time.toString() + it.fields.hashCode() }) { entry ->
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(entry.summary, style = MaterialTheme.typography.titleSmall)
-                        Hint(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(entry.time)) + " · " + entry.packageName)
+                if (entries.isEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Rounded.ManageSearch, null, tint = Brand.TextFaint, modifier = Modifier.size(48.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Muted("No Instagram notifications recorded yet.")
+                        }
+                    }
+                }
+                items(entries, key = { it.time.toString() + it.fields.hashCode() }) { entry ->
+                    val stable = "ID found" in entry.summary
+                    GlassCard(contentPadding = PaddingValues(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.Fingerprint, null,
+                                tint = if (stable) Brand.Green else Brand.Amber,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.summary, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    relativeTime(entry.time) + " · " + entry.packageName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Brand.TextFaint,
+                                )
+                            }
+                            Icon(
+                                Icons.Rounded.ContentCopy, "Copy", tint = Brand.TextMuted,
+                                modifier = Modifier.size(36.dp).clip(CircleShape).clickable { copy(context, entry.asText()) }.padding(8.dp),
+                            )
+                        }
                         SelectionContainer {
-                            Column {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0E0C16)).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
                                 entry.fields.forEach { f ->
                                     Text(
-                                        "${f.name} = ${f.value}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        f.name,
                                         fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = if (f.name.startsWith("→")) Brand.Pink else Brand.Violet,
                                     )
+                                    Text(f.value, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Brand.Text)
                                 }
                             }
                         }
-                        TextButton(onClick = { copy(context, entry.asText()) }) { Text("Copy") }
                     }
                 }
             }

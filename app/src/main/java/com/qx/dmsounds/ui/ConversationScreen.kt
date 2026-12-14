@@ -1,21 +1,35 @@
 package com.qx.dmsounds.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,9 +37,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qx.dmsounds.conversations.Conversation
 import com.qx.dmsounds.conversations.MatchKeys
+import com.qx.dmsounds.ui.components.ActionRow
+import com.qx.dmsounds.ui.components.AppBackground
+import com.qx.dmsounds.ui.components.Avatar
+import com.qx.dmsounds.ui.components.Divider
+import com.qx.dmsounds.ui.components.GlassCard
+import com.qx.dmsounds.ui.components.GradientButton
+import com.qx.dmsounds.ui.components.Muted
+import com.qx.dmsounds.ui.components.PillField
+import com.qx.dmsounds.ui.components.SectionLabel
+import com.qx.dmsounds.ui.components.SettingRow
+import com.qx.dmsounds.ui.components.SoftButton
+import com.qx.dmsounds.ui.components.TopBar
+import com.qx.dmsounds.ui.theme.Brand
 
 @Composable
 fun ConversationScreen(
@@ -53,93 +84,127 @@ fun ConversationScreen(
         displayName = name, matchKeys = effectiveKeys, soundUri = soundUri, soundName = soundName, saveMessages = saveMessages,
     )
 
-    Scaffold(topBar = { TopBar(if (isNew) "New conversation" else "Edit conversation", onBack = onBack) }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Display name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            SectionCard("Matches notifications with") {
-                if (keys.isEmpty()) {
-                    Hint(
-                        if (name.isBlank()) "Add a name or ID below."
-                        else "Will match the name “${name.trim()}” as shown in Instagram's notification.",
-                    )
-                }
-                keys.forEach { key ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(describeKey(key), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { keys = keys - key }) { Text("Remove") }
-                    }
-                }
-                if (effectiveKeys.isNotEmpty() && effectiveKeys.none(MatchKeys::isStable)) {
-                    Text(
-                        "Name-only matching: it stops working if this person changes their Instagram name. " +
-                            "Check the Inspector for a stable ID.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = newKey,
-                        onValueChange = { newKey = it },
-                        label = { Text("Name, or kind:value") },
+    AppBackground {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            TopBar(if (isNew) "New sound" else "Edit sound", onBack)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Hero: avatar + editable name
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(name.ifBlank { "?" }, initial.isGroup, 96.dp)
+                    Spacer(Modifier.size(12.dp))
+                    BasicTextField(
+                        value = name,
+                        onValueChange = { name = it },
                         singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(
-                        enabled = newKey.isNotBlank(),
-                        onClick = {
-                            keys = (keys + MatchKeys.normalize(newKey)).distinct()
-                            newKey = ""
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(color = Brand.Text, textAlign = TextAlign.Center),
+                        cursorBrush = SolidColor(Brand.Pink),
+                        modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.Center) {
+                                if (name.isEmpty()) {
+                                    Text("Name", style = MaterialTheme.typography.headlineSmall, color = Brand.TextFaint)
+                                }
+                                inner()
+                            }
                         },
-                    ) { Text("Add") }
+                    )
+                    Muted(if (initial.isGroup) "Group chat · tap the name to rename" else "Direct message · tap the name to rename", color = Brand.TextFaint)
                 }
-                Hint("Plain text matches the sender/conversation name. Paste an ID from the Inspector as e.g. shortcut:1234…")
-            }
 
-            SoundPicker(
-                soundUri = soundUri,
-                soundName = soundName,
-                onPicked = { uri, n -> soundUri = uri; soundName = n },
-                onClear = { soundUri = null; soundName = null },
-            )
+                SoundPicker(
+                    soundUri = soundUri,
+                    soundName = soundName,
+                    onPicked = { uri, n -> soundUri = uri; soundName = n },
+                    onClear = { soundUri = null; soundName = null },
+                )
 
-            SectionCard("Store messages") {
-                SwitchRow(
-                    "Save this conversation's messages",
-                    "Messages are saved as their notifications arrive, encrypted on this phone. " +
-                        "Earlier history can't be fetched, and messages you read inside Instagram before a notification shows may be missed.",
-                    saveMessages,
-                ) { saveMessages = it }
-                if (!isNew) {
-                    OutlinedButton(enabled = canSave, onClick = { onOpenMessages(current()) }) { Text("View saved messages ($savedCount)") }
+                SectionLabel("Messages")
+                GlassCard {
+                    SettingRow(
+                        Icons.Rounded.Lock, "Save messages",
+                        "Store this chat's incoming messages, encrypted on this phone",
+                        saveMessages, tint = Brand.Violet,
+                    ) { saveMessages = it }
+                    if (!isNew || savedCount > 0) {
+                        Divider()
+                        ActionRow(Icons.AutoMirrored.Rounded.Chat, "View saved messages", "$savedCount saved", Brand.Pink) {
+                            if (canSave) onOpenMessages(current())
+                        }
+                    }
+                    Muted("Saved from notifications as they arrive · no older history.", color = Brand.TextFaint)
                 }
-            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    enabled = canSave,
-                    onClick = {
-                        onSave(current())
-                    },
-                ) { Text("Save") }
-                if (!isNew) {
-                    if (confirmDelete) {
-                        TextButton(onClick = onDelete) { Text("Really delete?", color = MaterialTheme.colorScheme.error) }
-                    } else {
-                        TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
+                SectionLabel("Recognised by")
+                GlassCard {
+                    if (effectiveKeys.isEmpty()) Muted("Add a name or an ID from the inspector.")
+                    effectiveKeys.forEach { key ->
+                        KeyRow(key, removable = key in keys) { keys = keys - key }
+                    }
+                    if (effectiveKeys.isNotEmpty() && effectiveKeys.none(MatchKeys::isStable)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Rounded.WarningAmber, null, tint = Brand.Amber, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Muted("Name only: this stops matching if they change their Instagram name.", color = Brand.Amber)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillField(newKey, { newKey = it }, "Another name or kind:value", Modifier.weight(1f))
+                        Box(
+                            Modifier.size(52.dp).clip(CircleShape)
+                                .background(if (newKey.isNotBlank()) Brand.Gradient else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.SurfaceHigher, Brand.SurfaceHigher)))
+                                .clickable(enabled = newKey.isNotBlank()) {
+                                    keys = (effectiveKeys + MatchKeys.normalize(newKey)).distinct()
+                                    newKey = ""
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Add, "Add", tint = Brand.Text) }
                     }
                 }
+
+                if (!isNew) {
+                    SoftButton(
+                        if (confirmDelete) "Tap again to delete" else "Delete this sound",
+                        { if (confirmDelete) onDelete() else confirmDelete = true },
+                        icon = Icons.Rounded.DeleteOutline,
+                        tint = Brand.Red,
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
             }
+
+            GradientButton(
+                if (isNew) "Save sound" else "Save changes",
+                { onSave(current()) },
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp),
+                icon = Icons.Rounded.Check,
+                enabled = canSave,
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyRow(key: String, removable: Boolean, onRemove: () -> Unit) {
+    val kind = MatchKeys.kindOf(key)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            if (kind?.stable == true) Icons.Rounded.Fingerprint else Icons.AutoMirrored.Rounded.Chat,
+            null,
+            tint = if (kind?.stable == true) Brand.Green else Brand.TextMuted,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(kind?.label ?: "Key", style = MaterialTheme.typography.labelMedium, color = Brand.TextMuted)
+            Text(MatchKeys.valueOf(key), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (removable) {
+            Icon(
+                Icons.Rounded.Close, "Remove", tint = Brand.TextFaint,
+                modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onRemove).padding(6.dp),
+            )
         }
     }
 }

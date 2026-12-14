@@ -1,48 +1,75 @@
 package com.qx.dmsounds.ui
 
 import android.Manifest
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.ManageSearch
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.qx.dmsounds.AppGraph
 import com.qx.dmsounds.conversations.Conversation
 import com.qx.dmsounds.conversations.DetectedConversation
-import com.qx.dmsounds.conversations.MatchKeys
-import com.qx.dmsounds.notifications.InstagramListener
-import com.qx.dmsounds.notifications.NotificationParser
 import com.qx.dmsounds.storage.AppData
 import com.qx.dmsounds.storage.Settings as AppSettings
-import java.text.DateFormat
-import java.util.Date
+import com.qx.dmsounds.ui.components.ActionRow
+import com.qx.dmsounds.ui.components.AppBackground
+import com.qx.dmsounds.ui.components.Avatar
+import com.qx.dmsounds.ui.components.BrandSwitch
+import com.qx.dmsounds.ui.components.Divider
+import com.qx.dmsounds.ui.components.GlassCard
+import com.qx.dmsounds.ui.components.GradientButton
+import com.qx.dmsounds.ui.components.Muted
+import com.qx.dmsounds.ui.components.SectionLabel
+import com.qx.dmsounds.ui.components.SettingRow
+import com.qx.dmsounds.ui.components.SoftButton
+import com.qx.dmsounds.ui.components.SoundChip
+import com.qx.dmsounds.ui.components.SoundWaves
+import com.qx.dmsounds.ui.components.StatusPill
+import com.qx.dmsounds.ui.theme.Brand
 
 @Composable
 fun HomeScreen(
@@ -64,60 +91,108 @@ fun HomeScreen(
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         onUpdateSettings { it.copy(showCompanionNotification = granted) }
     }
-    // Conversations that already have a rule aren't offered again.
     val ruleKeys = data.conversations.flatMap { it.matchKeys }.toSet()
     val unassigned = data.detected.filter { det -> det.identifiers.none { it in ruleKeys } }
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    Scaffold(topBar = { TopBar("Custom DM Sounds") }) { padding ->
+    AppBackground {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top + 20.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { SetupCard(context, accessGranted, listenerConnected) }
-
+            // Header
             item {
-                SectionCard("Your conversations") {
-                    if (data.conversations.isEmpty()) {
-                        Hint("No custom sounds yet. Add a DM or group to get started.")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("DM Sounds", style = MaterialTheme.typography.displaySmall)
+                            Muted("A sound for every conversation")
+                        }
+                        Box(
+                            Modifier.size(52.dp).clip(RoundedCornerShape(18.dp)).background(Brand.Gradient),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.GraphicEq, null, tint = Color.White) }
                     }
-                    data.conversations.forEach { rule ->
-                        RuleRow(rule, savedCounts[rule.id] ?: 0, onClick = { onOpenRule(rule) }, onToggle = { onToggleRule(rule) })
-                        HorizontalDivider()
-                    }
-                    Hint("Anyone else → Instagram's normal behaviour.")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenPicker) { Text("Add a DM or group") }
-                        TextButton(onClick = onAddManual) { Text("Add by name") }
+                    when {
+                        !accessGranted -> StatusPill("Access needed · tap to fix", Brand.Red, onClick = { openListenerSettings(context) })
+                        !listenerConnected -> StatusPill("Starting…", Brand.Yellow, pulsing = true)
+                        else -> StatusPill("Listening for DMs", Brand.Green, pulsing = true)
                     }
                 }
             }
 
+            if (!accessGranted) {
+                item {
+                    GlassCard(highlighted = true) {
+                        Text("Finish setup", style = MaterialTheme.typography.titleLarge)
+                        Muted("Allow notification access so the app can hear Instagram's DM notifications.")
+                        GradientButton("Allow notification access", { openListenerSettings(context) }, Modifier.fillMaxWidth())
+                        Muted("Greyed out? App info → ⋮ → Allow restricted settings.", color = Brand.TextFaint)
+                    }
+                }
+            }
+
+            // Stats
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Stat("${data.conversations.size}", "Custom sounds", Modifier.weight(1f))
+                    Stat("${savedCounts.values.sum()}", "Saved msgs", Modifier.weight(1f))
+                    Stat("${unassigned.size}", "New chats", Modifier.weight(1f), highlight = unassigned.isNotEmpty())
+                }
+            }
+
+            // New conversations
             if (unassigned.isNotEmpty()) {
-                item { Text("New conversations", style = MaterialTheme.typography.titleMedium) }
-                items(unassigned.take(3), key = { it.identifiers.first() }) { det ->
-                    DetectedRow(det, onAssign = { onAssignDetected(det) }, onForget = { onForgetDetected(det) })
+                item {
+                    SectionLabel("New in your notifications") {
+                        Text(
+                            "See all",
+                            color = Brand.Pink,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clip(CircleShape).clickable(onClick = onOpenPicker).padding(6.dp),
+                        )
+                    }
                 }
-                if (unassigned.size > 3) {
-                    item { TextButton(onClick = onOpenPicker) { Text("See all ${unassigned.size}") } }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(unassigned.take(10), key = { it.identifiers.first() }) { det ->
+                            NewChatCard(det, onAdd = { onAssignDetected(det) }, onDismiss = { onForgetDetected(det) })
+                        }
+                    }
                 }
             }
 
+            // Conversations
+            item { SectionLabel("Your conversations") }
+            if (data.conversations.isEmpty()) {
+                item { EmptyConversations(onOpenPicker, onAddManual) }
+            }
+            items(data.conversations, key = { it.id }) { rule ->
+                RuleCard(rule, savedCounts[rule.id] ?: 0, onClick = { onOpenRule(rule) }, onToggle = { onToggleRule(rule) })
+            }
+            if (data.conversations.isNotEmpty()) {
+                item { Muted("Everyone else → Instagram's usual behaviour", Modifier.padding(start = 4.dp), Brand.TextFaint) }
+            }
+
+            // Settings
+            item { SectionLabel("Behaviour") }
             item {
-                SectionCard("Settings") {
-                    SwitchRow(
-                        "Only direct messages", "Ignore likes, comments, follows and other Instagram alerts",
-                        data.settings.onlyDms,
-                    ) { on -> onUpdateSettings { it.copy(onlyDms = on) } }
-                    SwitchRow(
-                        "Respect silent mode & Do Not Disturb", "No custom sound when the phone wouldn't ring for Instagram",
-                        data.settings.respectSilentMode,
+                GlassCard {
+                    SettingRow(Icons.Rounded.Forum, "Only direct messages", "Ignore likes, comments and follows", data.settings.onlyDms) { on ->
+                        onUpdateSettings { it.copy(onlyDms = on) }
+                    }
+                    Divider()
+                    SettingRow(
+                        Icons.Rounded.DoNotDisturbOn, "Respect silent & Do Not Disturb", "Stay quiet when your phone is",
+                        data.settings.respectSilentMode, tint = Brand.Amber,
                     ) { on -> onUpdateSettings { it.copy(respectSilentMode = on) } }
-                    SwitchRow(
-                        "Extra notification", "Also post a silent notification naming who messaged and which sound played",
-                        data.settings.showCompanionNotification,
+                    Divider()
+                    SettingRow(
+                        Icons.Rounded.NotificationsActive, "Extra notification", "Show who messaged and which sound played",
+                        data.settings.showCompanionNotification, tint = Brand.Pink,
                     ) { on ->
-                        if (on && Build.VERSION.SDK_INT >= 33 && !com.qx.dmsounds.AppGraph.notifications.canPost()) {
+                        if (on && Build.VERSION.SDK_INT >= 33 && !AppGraph.notifications.canPost()) {
                             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else {
                             onUpdateSettings { it.copy(showCompanionNotification = on) }
@@ -126,141 +201,118 @@ fun HomeScreen(
                 }
             }
 
+            item { SectionLabel("Tools") }
             item {
-                SectionCard("Notification inspector") {
-                    Hint("See exactly what Instagram exposes for each notification (names and IDs; message text is hidden). Use it to check that a conversation is identified reliably.")
-                    OutlinedButton(onClick = onOpenInspector) { Text("Open inspector (${data.inspector.size})") }
-                    TextButton(onClick = onRunSetup) { Text("Run setup again") }
+                GlassCard {
+                    ActionRow(Icons.Rounded.VolumeOff, "Mute Instagram's DM sound", "Opens Instagram › Messages · set Sound to Silent", Brand.Amber) {
+                        openInstagramNotificationSettings(context)
+                    }
+                    Divider()
+                    ActionRow(Icons.Rounded.ManageSearch, "Notification inspector", "${data.inspector.size} recorded · what Instagram exposes") {
+                        onOpenInspector()
+                    }
+                    Divider()
+                    ActionRow(Icons.Rounded.Replay, "Run setup again", null, Brand.TextMuted, onRunSetup)
                 }
             }
 
             item {
-                Hint("🔒 Privacy: all app data (rules, saved messages, logs) is encrypted with AES-256 using a key locked in this phone's Android Keystore. The app has no internet permission, so nothing leaves the phone. Your Instagram password is never asked for.")
+                Row(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Rounded.Lock, null, tint = Brand.TextFaint, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Muted(
+                        "Everything is encrypted (AES-256, key locked in this phone's Keystore). No internet access, no Instagram password.",
+                        color = Brand.TextFaint,
+                    )
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun SetupCard(context: Context, accessGranted: Boolean, listenerConnected: Boolean) {
-    SectionCard("Setup") {
-        StatusLine(
-            ok = accessGranted && listenerConnected,
-            text = when {
-                !accessGranted -> "1. Notification access: not granted"
-                !listenerConnected -> "1. Notification access: granted, waiting for Android to start the listener…"
-                else -> "1. Notification access: active"
-            },
+        GradientButton(
+            "Add conversation",
+            onOpenPicker,
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp),
+            icon = Icons.Rounded.Add,
         )
-        if (!accessGranted) {
-            Button(onClick = { openListenerSettings(context) }) { Text("Grant notification access") }
-            Hint("On Android 13+ the switch may be greyed out (“Restricted setting”) for apps not installed from the Play Store. Open App info → ⋮ menu → “Allow restricted settings”, then try again.")
-            TextButton(onClick = { openAppInfo(context) }) { Text("Open App info") }
-        }
-
-        StatusLine(ok = null, text = "2. Silence Instagram's own DM sound")
-        Hint("In Instagram's notification settings, set the Direct messages category to Silent (keep it visible). Otherwise you'll hear both sounds.")
-        OutlinedButton(onClick = { openInstagramNotificationSettings(context) }) { Text("Open Instagram notification settings") }
     }
 }
 
 @Composable
-private fun StatusLine(ok: Boolean?, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            when (ok) { true -> "● "; false -> "● "; null -> "○ " },
-            color = when (ok) { true -> Color(0xFF2E7D32); false -> Color(0xFFC62828); null -> MaterialTheme.colorScheme.onSurfaceVariant },
+private fun Stat(value: String, label: String, modifier: Modifier, highlight: Boolean = false) {
+    GlassCard(modifier, highlighted = highlight, contentPadding = PaddingValues(14.dp)) {
+        Column {
+            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Brand.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun RuleCard(rule: Conversation, savedCount: Int, onClick: () -> Unit, onToggle: () -> Unit) {
+    GlassCard(onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(rule.displayName, rule.isGroup, 52.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(rule.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SoundChip(rule.soundName, Modifier.weight(1f, fill = false))
+                    if (rule.saveMessages || savedCount > 0) {
+                        Row(
+                            Modifier.clip(CircleShape).background(Brand.Violet.copy(alpha = .15f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Lock, null, tint = Brand.Violet, modifier = Modifier.size(12.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("$savedCount", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+            BrandSwitch(rule.enabled) { onToggle() }
+        }
+    }
+}
+
+@Composable
+private fun NewChatCard(det: DetectedConversation, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    Box {
+        GlassCard(Modifier.width(150.dp), onClick = onAdd, contentPadding = PaddingValues(16.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Avatar(det.label, det.isGroup, 60.dp)
+                Text(det.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (det.isGroup) "Group" else "DM", style = MaterialTheme.typography.bodySmall, color = Brand.TextMuted)
+                Row(
+                    Modifier.clip(CircleShape).background(Brand.Gradient).padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Set sound", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Icon(
+            Icons.Rounded.Close, "Dismiss", tint = Brand.TextFaint,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).clickable(onClick = onDismiss).padding(5.dp),
         )
-        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun RuleRow(rule: Conversation, savedCount: Int, onClick: () -> Unit, onToggle: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(rule.displayName, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                rule.matchKeys.joinToString(" · ") { describeKey(it) }.ifEmpty { "No match keys" },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-            )
-            Text(
-                "♪ " + (rule.soundName ?: "No sound chosen"),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (rule.soundUri == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
-            if (rule.saveMessages || savedCount > 0) {
-                Text(
-                    "🔒 $savedCount saved message(s)" + if (rule.saveMessages) "" else " · saving off",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+private fun EmptyConversations(onOpenPicker: () -> Unit, onAddManual: () -> Unit) {
+    GlassCard(contentPadding = PaddingValues(24.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+                SoundWaves(Modifier.fillMaxSize())
+                Box(Modifier.size(64.dp).clip(CircleShape).background(Brand.Gradient), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                }
             }
-        }
-        Switch(checked = rule.enabled, onCheckedChange = { onToggle() })
-    }
-}
-
-@Composable
-private fun DetectedRow(det: DetectedConversation, onAssign: () -> Unit, onForget: () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(det.label + if (det.isGroup) "  (group)" else "", style = MaterialTheme.typography.bodyLarge)
-            det.identifiers.forEach { Hint(describeKey(it)) }
-            Hint(
-                "${det.count} notification(s) · last " +
-                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(det.lastSeen)),
-            )
-            if (det.identifiers.none(MatchKeys::isStable)) {
-                Text(
-                    "Only a name was found — matching will break if they rename.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAssign) { Text("Choose sound") }
-                TextButton(onClick = onForget) { Text("Dismiss") }
-            }
-        }
-    }
-}
-
-fun describeKey(key: String): String {
-    val kind = MatchKeys.kindOf(key) ?: return key
-    return "${kind.label}: ${MatchKeys.valueOf(key)}"
-}
-
-fun openListenerSettings(context: Context) {
-    val detail = if (Build.VERSION.SDK_INT >= 30) {
-        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
-            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-            ComponentName(context, InstagramListener::class.java).flattenToString(),
-        )
-    } else null
-    val started = detail != null && runCatching { context.startActivity(detail) }.isSuccess
-    if (!started) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-}
-
-fun openAppInfo(context: Context) {
-    runCatching {
-        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-    }
-}
-
-fun openInstagramNotificationSettings(context: Context) {
-    val pkg = NotificationParser.INSTAGRAM_PACKAGES.firstOrNull { p ->
-        runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess
-    } ?: "com.instagram.android"
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
-    runCatching { context.startActivity(intent) }.onFailure {
-        runCatching {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)))
+            Text("No custom sounds yet", style = MaterialTheme.typography.titleLarge)
+            Muted("Pick a DM or group and give it a sound of its own.")
+            Spacer(Modifier.height(4.dp))
+            GradientButton("Choose a conversation", onOpenPicker, Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+            SoftButton("Add by name", onAddManual)
         }
     }
 }
